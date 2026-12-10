@@ -1,10 +1,13 @@
-/* TrainApp service worker — version: 7ee580945b */
-const VERSION='7ee580945b';
+/* TrainApp service worker — version: d89d31cbae */
+const VERSION='d89d31cbae';
 const APP_CACHE='trainapp-app-'+VERSION;
 const IMG_CACHE='trainapp-img-v1';
 const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const GIFS=["0251", "0276", "0289", "0290", "0292", "0293", "0294", "0295", "0296", "0297", "0298", "0299", "0300", "0301", "0302", "0303", "0304", "0305", "0306", "0307", "0308", "0309", "0310", "0313", "0334", "0361", "0472", "0499", "0518", "0520", "0521", "0523", "0528", "0529", "0533", "0534", "0535", "0536", "0538", "0541", "0542", "0548", "0549", "0550", "0551", "0552", "0553", "0554", "0613", "0630", "0631", "0643", "0652", "0662", "0664", "0669", "0690", "0721", "0794", "1160", "1167", "1271", "1326", "1346", "1362", "1363", "1365", "1368", "1374", "1377", "1403", "1405", "1418", "1422", "1424", "1428", "1437", "1459", "1460", "1471", "1494", "1511", "1512", "1576", "1585", "1587", "1604", "1653", "1685", "1686", "1688", "1742", "1760", "1761", "2137", "2329", "2567", "2571", "2808", "3119", "3222", "3360", "3544", "3561", "3639", "3665"];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(APP_CACHE).then(c=>Promise.all(CORE.map(u=>c.add(new Request(u,{cache:'reload'}))))).then(()=>self.skipWaiting()));
+  // Animations intégrées : préchargées en arrière-plan pour le hors-ligne (sans bloquer l'installation)
+  caches.open(IMG_CACHE).then(async c=>{for(const g of GIFS){try{if(!(await c.match('gifs/'+g+'.gif')))await c.add('gifs/'+g+'.gif');}catch(err){}}});
 });
 self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('trainapp-app-')&&k!==APP_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
@@ -21,6 +24,27 @@ self.addEventListener('fetch',e=>{
       try{const r=await fetch(req);if(r&&(r.ok||r.type==='opaque')){c.put(req,r.clone());trim(c,600);}return r;}
       catch(err){return new Response('',{status:504});}
     }));
+    return;
+  }
+  // Animations locales : cache d'abord, puis réseau, et on garde
+  if(url.origin===location.origin&&/\/gifs\/[^/]+\.gif$/.test(url.pathname)){
+    e.respondWith(caches.open(IMG_CACHE).then(async c=>{
+      const hit=await c.match(req);if(hit)return hit;
+      try{const r=await fetch(req);if(r&&r.ok)c.put(req,r.clone());return r;}catch(err){return new Response('',{status:504});}
+    }));
+    return;
+  }
+  // Page principale : réseau d'abord (4 s max) pour avoir la dernière version, cache en secours hors-ligne
+  if(url.origin===location.origin&&(req.mode==='navigate'||/\/(index\.html)?$/.test(url.pathname))){
+    e.respondWith((async()=>{
+      const c=await caches.open(APP_CACHE);
+      try{
+        const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4000);
+        const r=await fetch(req,{signal:ctl.signal,cache:'no-cache'});clearTimeout(to);
+        if(r&&r.ok){c.put('index.html',r.clone());return r;}
+      }catch(err){}
+      return (await c.match('index.html'))||(await c.match('./'))||new Response('Hors ligne',{status:503});
+    })());
     return;
   }
   // Fichiers de l'appli : cache d'abord, réseau en secours
