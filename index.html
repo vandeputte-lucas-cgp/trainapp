@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TrainApp</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TrainApp">
+<meta name="theme-color" content="#f2f2f7">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -1638,6 +1646,10 @@ function saveProfile(){
 }
 
 
+/* ===== Mode hors-ligne (service worker) ===== */
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+}
 /* ===== Synchronisation Supabase ===== */
 const SB_URL='https://rrfqoglehvifmrtsxvjz.supabase.co';
 const SB_KEY='sb_publishable_yqKFau7UKWKwo-Ff6BfX1Q_5gYjIi4s';
