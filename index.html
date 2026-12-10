@@ -2221,6 +2221,7 @@ function wMat(w){
   const kb=q.includes('kettlebell'),db=q.includes('dumbbell');
   return kb&&db?'mixte':kb?'kettlebell':db?'dumbbell':'body weight';
 }
+function wGroups(w){const g=new Set();wExs(w).forEach(e=>{const q=exEq(e.id);if(q)g.add(eqGroup(q));});return g;}
 function wZones(w){
   if(w.zones) return w.zones;
   const z=new Set();
@@ -2241,7 +2242,7 @@ function toggleProg(wid){
   try{renderWktList();}catch(e){}try{renderPro();}catch(e){}
 }
 const WF_DEF=[
- {k:'eq',l:'Catégorie',it:[['','Tout'],['prog','Programme'],['kettlebell','Kettlebell'],['dumbbell','Haltères'],['body weight','Corps'],['mixte','Mixte']]},
+ {k:'eq',l:'Catégorie',it:[['','Tout'],['prog','Programme'],['kettlebell','Kettlebell'],['dumbbell','Haltères'],['body weight','Corps'],['barbell','Barre'],['cable','Poulie'],['machine','Machine'],['band','Élastique'],['mixte','Mixte']]},
  {k:'zone',l:'Zone',it:[['','Tout'],['haut','Haut'],['bas','Bas'],['full','Full body'],['core','Core'],['cardio','Cardio']]},
  {k:'dif',l:'Difficulté',it:[['','Tout'],['e','Facile 1-3'],['m','Moyen 4-6'],['h','Dur 7-8'],['x','Extrême 9-10']]},
  {k:'fmt',l:'Format',row:2,it:[['','Tout'],['amrap','AMRAP'],['circuit','Circuit'],['blocks','Force'],['interval','Cardio'],['mobility','Mobilité']]},
@@ -2250,7 +2251,7 @@ const WF_DEF=[
 ];
 function wfPass(w){
   const m=wMat(w),z=wZones(w),d=getDiff(w);
-  if(WF.eq==='prog'){if(!isProg(w))return false;}else if(WF.eq&&m!==WF.eq) return false;
+  if(WF.eq==='prog'){if(!isProg(w))return false;}else if(['barbell','cable','machine','band'].includes(WF.eq)){if(!wGroups(w).has(WF.eq))return false;}else if(WF.eq&&m!==WF.eq) return false;
   if(WF.zone){if(WF.zone==='full'){if(!(z.includes('haut')&&z.includes('bas')))return false;}else if(!z.includes(WF.zone))return false;}
   if(WF.dif&&!({e:d<=3,m:d>=4&&d<=6,h:d>=7&&d<=8,x:d>=9}[WF.dif])) return false;
   if(WF.fmt&&w.type!==WF.fmt) return false;
@@ -2306,7 +2307,7 @@ function renderWktList(){
       '<div class="wkt-focus">'+(w.focus||'Séance personnalisée')+'</div></div>'+
       '<span class="wkt-badge '+cls+'">'+badge+'</span>'+
       '</div><div class="wkt-desc">'+(w.description||w.name)+'</div>'+
-      '<div class="wkt-pills">'+diffHtml(getDiff(w))+'<span>⏱ ~'+estMin(w)+' min</span><span>'+({'mob':'🧘','mixte':'🫙🏋️','kettlebell':'🫙','dumbbell':'🏋️','body weight':'🤸'}[wMat(w)])+'</span></div>'+
+      '<div class="wkt-pills">'+diffHtml(getDiff(w))+'<span>⏱ ~'+estMin(w)+' min</span><span>'+({'mob':'🧘','mixte':'🫙🏋️','kettlebell':'🫙','dumbbell':'🏋️','body weight':'🤸'}[wMat(w)]||'🏋️')+'</span></div>'+
       '<div class="wkt-creator"><div class="wkt-creator-dot '+cb+'"></div>'+cbLabel+(dateStr?' · '+dateStr:'')+'</div>'+
       '<div class="wkt-launch">'+
       '<span class="wkt-excount">'+(w.type==='mobility'?(exs.length+' étapes'):(exs.length+' exercices'))+'</span>'+
