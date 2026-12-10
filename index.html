@@ -1091,6 +1091,37 @@ html.theme-sable .med-orb{background:radial-gradient(circle at 40% 35%,#f3d3c4,#
 .gal-add{height:122px;border-radius:12px;background:var(--fill)!important;color:var(--acc);display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:24px;cursor:pointer}
 .gal-add b{font-size:13px;font-weight:600}
 .xp-date{width:100%;box-sizing:border-box;border:none;border-radius:12px;background:var(--card);color:var(--ink);font-size:17px;min-height:46px;padding:0 12px;font-family:inherit}
+
+/* ===== Défilement des feuilles + formats iPhone / iPad ===== */
+#profile-overlay{padding-top:env(safe-area-inset-top)}
+#profile-box{max-height:calc(100dvh - 16px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(36px + env(safe-area-inset-bottom))}
+#rec-sheet,#mrec-sheet{max-height:88dvh;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.ph-sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#det-scroll,#wdet-scroll{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#sb-box input{background:var(--glass,rgba(120,120,128,.12));border:1.5px solid var(--border,rgba(120,120,128,.25));border-radius:12px;padding:12px 14px;color:var(--tx,#000);font-size:17px;outline:none}
+/* iPhone */
+@media(max-width:767px){
+  #lib-grid{grid-template-columns:repeat(2,1fr)}
+  #profile-box{border-radius:22px 22px 0 0}
+}
+/* iPad (portrait et paysage) */
+@media(min-width:768px){
+  #content{padding-left:max(0px,calc((100% - 1040px)/2));padding-right:max(0px,calc((100% - 1040px)/2))}
+  #lib-grid{grid-template-columns:repeat(3,1fr);gap:14px!important}
+  #hist-stats{grid-template-columns:repeat(4,1fr)}
+  #tabbar{left:calc(50% - 300px)!important;right:calc(50% - 300px)!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;border-radius:22px!important;border:1px solid rgba(120,120,128,.18)!important;box-shadow:0 6px 30px rgba(0,0,0,.12)}
+  #content{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  #det-panel,#wdet-panel,#builder-panel{left:max(0px,calc(50% - 360px))!important;right:max(0px,calc(50% - 360px))!important;border-radius:22px 22px 0 0!important}
+  #profile-overlay{align-items:center}
+  #profile-box{max-width:560px;border-radius:22px!important;max-height:calc(100dvh - 80px);padding-bottom:36px}
+  #rec-overlay,#mrec-overlay{align-items:center!important}
+  #rec-sheet,#mrec-sheet{max-width:560px;border-radius:22px!important}
+  .ph-sheet{max-width:620px;border-radius:22px!important;margin-bottom:24px}
+}
+@media(min-width:1100px){
+  #lib-grid{grid-template-columns:repeat(4,1fr)}
+}
+
 </style>
 </head>
 <body>
@@ -1575,7 +1606,7 @@ function saveProfile(){
 /* ===== Synchronisation Supabase ===== */
 const SB_URL='https://rrfqoglehvifmrtsxvjz.supabase.co';
 const SB_KEY='sb_publishable_yqKFau7UKWKwo-Ff6BfX1Q_5gYjIi4s';
-const SYNC_KEYS=['wkt_history','custom_workouts','kb_weight','db_weights','last_db_weight','ex_weights','manual_records','profile_name','diff_over','body_weight','week_goal','photos_extra','mob_suggest_log','mob_last','mob_prompt','recov_override','pending_rpe'];
+const SYNC_KEYS=['wkt_history','custom_workouts','kb_weight','db_weights','last_db_weight','ex_weights','manual_records','user_name','diff_over','body_weight','week_goal','photos_extra','mob_suggest_log','mob_last','mob_prompt','recov_override','pending_rpe'];
 const _ls={set:Storage.prototype.setItem,del:Storage.prototype.removeItem};
 let syncDirty={},syncTimer=null,syncBusy=false;
 function syncTs(){try{return JSON.parse(localStorage.getItem('sync_ts')||'{}');}catch(e){return{};}}
