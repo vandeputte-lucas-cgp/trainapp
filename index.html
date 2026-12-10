@@ -1133,6 +1133,11 @@ html.theme-sable .med-orb{background:radial-gradient(circle at 40% 35%,#f3d3c4,#
 .prog-tgl{display:block;width:100%;margin:0 0 14px;padding:12px;border-radius:12px;border:1.5px solid var(--acc,#5856d6);background:transparent;color:var(--acc,#5856d6);font-size:15px;font-weight:600;cursor:pointer}
 .prog-tgl.on{background:var(--acc,#5856d6);color:#fff}
 
+.hd-act{display:flex;gap:8px;margin:0 0 12px}
+.hd-act button{flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--acc,#5856d6);background:transparent;color:var(--acc,#5856d6);font-size:14px;font-weight:600;cursor:pointer}
+.hd-act button.del,.ph-btn.ph-del{border-color:#ff3b30;color:#ff3b30}
+.ph-btn.ph-del{background:rgba(255,59,48,.1)}
+
 </style>
 </head>
 <body>
@@ -2309,7 +2314,7 @@ function openWktDetail(wid,hid){
   if(hid){try{const e=JSON.parse(localStorage.getItem('wkt_history')||'[]').find(x=>x.id===hid);
     if(e){const d=new Date(e.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
       h+='<details style="margin:0 0 10px;padding:10px 12px;border-radius:14px;background:rgba(10,132,255,.12);border:1px solid rgba(10,132,255,.35)"><summary style="list-style:none;cursor:pointer;font-size:12px;font-weight:700;color:var(--acc)">▸ Ta séance du '+d+(e.mins?' · '+e.mins+' min':'')+(e.score?' · '+e.score+' rounds':'')+(e.rpe?' · RPE '+e.rpe:'')+'</summary>'+
-        ((e.weights||[]).length?'<div style="margin-top:6px;font-size:12px;color:var(--tx2);line-height:1.5">'+e.weights.map(x=>(x.n||x.id)+' '+(x.kg?x.kg+' kg':'PdC')+(x.x?' +'+x.x:'')).join(' · ')+'</div>':'')+'</details>';}}catch(er){}}
+        ((e.weights||[]).length?'<div style="margin-top:6px;font-size:12px;color:var(--tx2);line-height:1.5">'+e.weights.map(x=>(x.n||x.id)+' '+(x.kg?x.kg+' kg':'PdC')+(x.x?' +'+x.x:'')).join(' · ')+'</div>':'')+'</details><div class="hd-act"><button onclick="histEdit(\''+hid+'\')">Modifier la séance</button><button class="del" onclick="histDelAsk(\''+hid+'\')">Supprimer</button></div>';}}catch(er){}}
   h+='<div class="wdet-info-row">';
   if(w.type==='amrap') h+='<span class="wdet-pill">🔁 AMRAP '+w.duration+' min</span>';
   if(w.type==='circuit') h+='<span class="wdet-pill">🔄 '+w.rounds+' rounds</span>';
@@ -2322,7 +2327,7 @@ function openWktDetail(wid,hid){
   function exRow(e,meta){
     const gif=e.id?exGif(e.id):null;
     return '<div class="wdet-ex-row">'+
-      '<div class="wdet-ex-gif">'+(gif?'<img src="'+gif+'" alt="">':'')+
+      '<div class="wdet-ex-gif">'+(gif?'<img src="'+gif+'" alt="" onerror="this.style.display=\'none\';var n=this.nextElementSibling;if(n)n.style.display=\'\'">':'')+
       '<span'+(gif?' style="display:none"':'')+'>'+(e.emoji||exEmoji(e))+'</span></div>'+
       '<div class="wdet-ex-info"><div class="wdet-ex-name">'+exName(e)+'</div>'+
       (e.note?'<div class="wdet-ex-meta">'+e.note+'</div>':'')+
@@ -2759,6 +2764,36 @@ function photoBlock(){
     '<label class="ph-btn sec">'+svgIc('photo')+' Galerie<input type="file" accept="image/*" onchange="phCapture(this)" hidden></label></div></div>';
 }
 function phOverlay(html){let o=document.getElementById('ph-ov');if(!o){o=document.createElement('div');o.id='ph-ov';o.onclick=e=>{if(e.target===o)closePh();};document.body.appendChild(o);}o.innerHTML='<div class="ph-sheet">'+html+'</div>';o.classList.add('open');loadThumbs(o);}
+function histSave(arr){localStorage.setItem('wkt_history',JSON.stringify(arr));}
+function histRefresh(){try{closeWdet();}catch(e){}try{renderHistory();}catch(e){}try{renderPro();}catch(e){}}
+function histDelAsk(hid){
+  const e=histAll().find(x=>x.id===hid);if(!e)return;
+  const d=new Date(e.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
+  phOverlay('<div class="ph-top"><b>Supprimer cette séance ?</b><button class="ph-x" onclick="closePh()">'+svgIc('xmark')+'</button></div><div class="mz-line">'+e.name+' · '+d+'. Elle ne sera plus comptée dans l\'historique, les records, la récupération et l\'adhérence.'+(e.photo?' La photo liée sera supprimée aussi.':'')+'</div><div class="ph-btns" style="margin-top:14px"><button class="ph-btn" onclick="closePh()">Annuler</button><button class="ph-btn ph-del" onclick="histDel(\''+hid+'\')">Supprimer</button></div>');
+}
+function histDel(hid){
+  const e=histAll().find(x=>x.id===hid);if(!e)return;
+  if(e.photo){try{PDB.del(hid).catch(()=>{});}catch(x){}try{localStorage.removeItem('ph_'+hid);}catch(x){}try{delete PH_CACHE[hid];}catch(x){}}
+  histSave(histAll().filter(x=>x.id!==hid));closePh();histRefresh();
+}
+function histEdit(hid){
+  const e=histAll().find(x=>x.id===hid);if(!e)return;
+  const t=new Date(e.date),loc=new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  phOverlay('<div class="ph-top"><b>Modifier la séance</b><button class="ph-x" onclick="closePh()">'+svgIc('xmark')+'</button></div>'+
+    '<div class="mz-line">'+e.name+'</div>'+
+    '<div class="rv-l">Date et heure de fin</div><input id="he-date" type="datetime-local" value="'+loc+'" style="width:100%">'+
+    '<div class="rv-l">Durée (minutes)</div><input id="he-mins" type="number" min="1" max="300" value="'+(e.mins||'')+'" style="width:100%">'+
+    '<div class="rv-l">Effort ressenti (RPE 1 à 10)</div><input id="he-rpe" type="number" min="1" max="10" step="1" value="'+(e.rpe||'')+'" style="width:100%">'+
+    '<div class="ph-btns" style="margin-top:14px"><button class="ph-btn" onclick="closePh()">Annuler</button><button class="ph-btn" onclick="histEditSave(\''+hid+'\')">Enregistrer</button></div>');
+}
+function histEditSave(hid){
+  const a=histAll(),e=a.find(x=>x.id===hid);if(!e)return;
+  const dv=document.getElementById('he-date').value,m=parseInt(document.getElementById('he-mins').value),r=parseInt(document.getElementById('he-rpe').value);
+  if(dv){const d=new Date(dv);if(!isNaN(d))e.date=d.toISOString();}
+  if(m>0)e.mins=m;
+  if(r>=1&&r<=10)e.rpe=r;else if(!document.getElementById('he-rpe').value)delete e.rpe;
+  histSave(a);closePh();histRefresh();
+}
 function closePh(){const o=document.getElementById('ph-ov');if(o)o.classList.remove('open');}
 function openPhoto(id){
   const m=photoMeta(id);if(!m)return;const bw=bwAt(m.t);
@@ -3226,7 +3261,7 @@ function runnerRender(){
   if(R.phase==='mobprop'){
     ph.textContent='Bonus 🧘';
     const m=R.mobList[R.mobI];
-    const th=wExs(m).filter(e=>exGif(e.id)).slice(0,3).map(e=>'<img src="'+exGif(e.id)+'">').join('');
+    const th=wExs(m).filter(e=>exGif(e.id)).slice(0,3).map(e=>'<img src="'+exGif(e.id)+'" onerror="this.style.display=\'none\'">').join('');
     body.innerHTML='<div class="rn-hero rn-hero-mob">🧘</div>'+
       '<div style="font-size:22px;font-weight:900;text-align:center">Finis par un peu de mobilité ?</div>'+
       '<div class="mp-card"><div style="font-size:18px;font-weight:800">'+m.emoji+' '+m.name+'</div>'+
