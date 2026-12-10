@@ -1288,6 +1288,10 @@ html.theme-sable .med-orb{background:radial-gradient(circle at 40% 35%,#f3d3c4,#
       </div>
     </div>
     <div class="pset-section">
+      <span class="pset-label">Compte et synchronisation</span>
+      <div id="sb-box"></div>
+    </div>
+    <div class="pset-section">
       <span class="pset-label">Thème</span>
       <div class="theme-row" id="theme-row"></div>
     </div>
@@ -1558,6 +1562,7 @@ function renderGreeting(){
 function openProfile(){
   document.getElementById('pname-input').value=getUserName();
   document.getElementById('profile-overlay').classList.add('open');
+  try{syncRender();}catch(e){}
 }
 function closeProfile(){document.getElementById('profile-overlay').classList.remove('open');}
 function saveProfile(){
@@ -1565,6 +1570,115 @@ function saveProfile(){
   if(n){setUserName(n);renderGreeting();}
   closeProfile();
 }
+
+
+/* ===== Synchronisation Supabase ===== */
+const SB_URL='https://rrfqoglehvifmrtsxvjz.supabase.co';
+const SB_KEY='sb_publishable_yqKFau7UKWKwo-Ff6BfX1Q_5gYjIi4s';
+const SYNC_KEYS=['wkt_history','custom_workouts','kb_weight','db_weights','last_db_weight','ex_weights','manual_records','profile_name','diff_over','body_weight','week_goal','photos_extra','mob_suggest_log','mob_last','mob_prompt','recov_override','pending_rpe'];
+const _ls={set:Storage.prototype.setItem,del:Storage.prototype.removeItem};
+let syncDirty={},syncTimer=null,syncBusy=false;
+function syncTs(){try{return JSON.parse(localStorage.getItem('sync_ts')||'{}');}catch(e){return{};}}
+function syncSetTs(m){_ls.set.call(localStorage,'sync_ts',JSON.stringify(m));}
+function syncMark(k){
+  if(!SYNC_KEYS.includes(k)||!sbSession())return;
+  const m=syncTs();m[k]=Date.now();syncSetTs(m);
+  syncDirty[k]=1;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncPush().catch(()=>{}),2500);
+}
+Storage.prototype.setItem=function(k,v){_ls.set.call(this,k,v);if(this===localStorage)syncMark(k);};
+Storage.prototype.removeItem=function(k){_ls.del.call(this,k);if(this===localStorage)syncMark(k);};
+function sbSession(){try{return JSON.parse(localStorage.getItem('sb_session')||'null');}catch(e){return null;}}
+function sbSaveSession(j){if(j&&j.access_token){_ls.set.call(localStorage,'sb_session',JSON.stringify({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||(sbSession()||{}).email,uid:(j.user&&j.user.id)||(sbSession()||{}).uid}));}}
+async function sbToken(){
+  let s=sbSession();if(!s)return null;
+  if(s.expires_at-60<Date.now()/1000){
+    const r=await fetch(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:s.refresh_token})});
+    if(!r.ok){if(r.status===400||r.status===401){_ls.del.call(localStorage,'sb_session');syncRender();}return null;}
+    sbSaveSession(await r.json());s=sbSession();
+  }
+  return s.access_token;
+}
+async function sbAuth(mode){
+  const email=document.getElementById('sb-email').value.trim(),pw=document.getElementById('sb-pw').value;
+  const msg=document.getElementById('sb-msg');
+  if(!email||pw.length<6){msg.textContent='Email et mot de passe (6 caractères min).';return;}
+  msg.textContent='…';
+  try{
+    const url=mode==='up'?'/auth/v1/signup':'/auth/v1/token?grant_type=password';
+    const r=await fetch(SB_URL+url,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+    const j=await r.json();
+    if(!r.ok){msg.textContent=j.msg||j.error_description||j.error||'Erreur';return;}
+    if(!j.access_token){msg.textContent='Compte créé. Clique sur le lien reçu par email, puis reviens te connecter.';return;}
+    sbSaveSession(j);
+    msg.textContent='Connecté. Synchronisation…';
+    await syncNow(true);syncRender();
+  }catch(e){msg.textContent='Connexion impossible (réseau).';}
+}
+function sbLogout(){_ls.del.call(localStorage,'sb_session');syncRender();}
+async function sbRest(path,opt){
+  const t=await sbToken();if(!t)throw new Error('no session');
+  opt=opt||{};opt.headers=Object.assign({apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},opt.headers||{});
+  return fetch(SB_URL+'/rest/v1/'+path,opt);
+}
+async function syncPush(keys){
+  const list=keys||Object.keys(syncDirty);syncDirty={};
+  if(!list.length||!sbSession())return;
+  const m=syncTs(),rows=[];
+  list.forEach(k=>{
+    const raw=localStorage.getItem(k);
+    if(raw===null)return;
+    let j=null;try{j=JSON.parse(raw);}catch(e){}
+    rows.push({user_id:sbSession().uid,key:k,value:{raw:raw,j:j},updated_at:new Date(m[k]||Date.now()).toISOString()});
+  });
+  if(!rows.length)return;
+  const r=await sbRest('kv?on_conflict=user_id,key',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+  if(!r.ok)throw new Error('push '+r.status);
+  _ls.set.call(localStorage,'sync_last',String(Date.now()));
+}
+async function syncNow(first){
+  if(syncBusy||!sbSession())return;syncBusy=true;
+  try{
+    const r=await sbRest('kv?select=key,value,updated_at');
+    if(!r.ok)throw new Error('pull '+r.status);
+    const remote=await r.json(),m=syncTs(),rmap={};
+    let changed=false;const toPush=[];
+    remote.forEach(x=>{rmap[x.key]=x;});
+    remote.forEach(x=>{
+      if(!SYNC_KEYS.includes(x.key))return;
+      const rt=new Date(x.updated_at).getTime(),lt=m[x.key]||0;
+      if(rt>lt+500&&x.value&&typeof x.value.raw==='string'){
+        if(localStorage.getItem(x.key)!==x.value.raw){_ls.set.call(localStorage,x.key,x.value.raw);changed=true;}
+        m[x.key]=rt;
+      }
+    });
+    SYNC_KEYS.forEach(k=>{
+      if(localStorage.getItem(k)===null)return;
+      const x=rmap[k];
+      if(!x){if(!m[k])m[k]=Date.now();toPush.push(k);}
+      else if((m[k]||0)>new Date(x.updated_at).getTime()+500)toPush.push(k);
+    });
+    syncSetTs(m);
+    if(toPush.length)await syncPush(toPush);
+    _ls.set.call(localStorage,'sync_last',String(Date.now()));
+    if(changed){try{if(!sessionStorage.getItem('sync_reloaded')){sessionStorage.setItem('sync_reloaded','1');location.reload();return;}}catch(e){}}
+    try{sessionStorage.removeItem('sync_reloaded');}catch(e){}
+    syncRender();
+    const msg=document.getElementById('sb-msg');if(msg&&first)msg.textContent='Synchronisé.';
+  }catch(e){const msg=document.getElementById('sb-msg');if(msg)msg.textContent='Synchro impossible pour le moment.';}
+  finally{syncBusy=false;}
+}
+function syncRender(){
+  const el=document.getElementById('sb-box');if(!el)return;
+  const s=sbSession();
+  if(s){
+    const last=parseInt(localStorage.getItem('sync_last')||'0');
+    el.innerHTML='<div class="mz-line">Connecté : <b>'+s.email+'</b></div><div class="mz-line" style="opacity:.7">'+(last?'Dernière synchro : '+new Date(last).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Pas encore synchronisé')+'</div><div class="ph-btns"><button class="ph-btn" onclick="syncNow(true)">Synchroniser</button><button class="ph-btn" onclick="sbLogout()">Se déconnecter</button></div><div id="sb-msg" class="mz-line"></div>';
+  }else{
+    el.innerHTML='<input id="sb-email" type="email" placeholder="Email" autocapitalize="off" style="width:100%;margin-bottom:8px"><input id="sb-pw" type="password" placeholder="Mot de passe (6 caractères min)" style="width:100%;margin-bottom:8px"><div class="ph-btns"><button class="ph-btn" onclick="sbAuth(\'in\')">Se connecter</button><button class="ph-btn" onclick="sbAuth(\'up\')">Créer le compte</button></div><div id="sb-msg" class="mz-line"></div>';
+  }
+}
+window.addEventListener('load',()=>{syncRender();if(sbSession())setTimeout(()=>syncNow(),800);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sbSession())syncNow();});
 
 /* Weight settings */
 function getKbWeight(){return parseFloat(localStorage.getItem('kb_weight'))||16;}
