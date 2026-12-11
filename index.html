@@ -1138,6 +1138,19 @@ html.theme-sable .med-orb{background:radial-gradient(circle at 40% 35%,#f3d3c4,#
 .hd-act button.del,.ph-btn.ph-del{border-color:#ff3b30;color:#ff3b30}
 .ph-btn.ph-del{background:rgba(255,59,48,.1)}
 
+/* Anneau chrono */
+#rn-timer-wrap{width:176px;height:176px}
+#rn-timer-wrap.big{width:min(72vw,280px);height:min(72vw,280px);margin:6px auto}
+#rn-timer-svg{overflow:visible}
+#rn-timer-bg{stroke-width:7}
+#rn-timer-arc{stroke-width:7;transition:none}
+@keyframes ringdrain{from{stroke-dashoffset:var(--from)}to{stroke-dashoffset:339}}
+#rn-timer-num{font-size:40px;letter-spacing:-1.5px;font-variant-numeric:tabular-nums;line-height:1}
+#rn-timer-wrap.big #rn-timer-num{font-size:60px;letter-spacing:-2.5px}
+#rn-timer-label{margin-top:4px;font-size:12px;letter-spacing:.12em}
+#rn-timer-wrap.low #rn-timer-arc{stroke:#FF453A}
+#rn-timer-wrap.low #rn-timer-num{color:#FF453A}
+
 </style>
 </head>
 <body>
@@ -3316,7 +3329,7 @@ function runnerRender(){
     const rnd=R.phase==='rest_round';ph.textContent=rnd?'🔄 Entre rounds':'⏱ Repos';
     const nx=rnd?getSteps(w)[0]:getSteps(w)[R.exIdx];
     body.innerHTML='<div id="rn-phlabel" class="rest-pulse">'+(rnd?'Prépare-toi pour le round '+(R.roundsDone+1):'Récupère !')+'</div>'+
-      buildBigTimer(R.timer,'Repos')+
+      buildTimerRing(R.timer,ringTot(R.timer),'Repos',true)+
       (nx?'<div style="font-size:14px;color:rgba(245,245,247,.4);text-align:center">Prochain : <strong style="color:var(--tx)">'+exName(nx)+'</strong></div>':'');
     btn.textContent='⏭ Passer le repos';btn.className='rest-btn';skip.style.display='none';return;
   }
@@ -3324,7 +3337,7 @@ function runnerRender(){
     const blk=getBlock()||w,mn=R.emomIdx+1,tot=blk.duration||15;
     const ex=R.emomExs[R.emomIdx%R.emomExs.length];ph.textContent='EMOM · min '+mn+'/'+tot;
     if(R.phase==='emom'){showExercise(body,ex,'EMOM — min '+mn);body.innerHTML+=buildTimerRing(R.timer,60,'Maintenant');btn.textContent='✓ Fait !';skip.textContent='⏭ Passer';}
-    else{body.innerHTML='<div id="rn-phlabel" class="rest-pulse">Repos — min '+(mn+1)+' dans '+fmtTime(R.timer)+'</div>'+buildBigTimer(R.timer,'Repos');btn.textContent='⏭';btn.className='rest-btn';skip.style.display='none';}
+    else{body.innerHTML='<div id="rn-phlabel" class="rest-pulse">Repos — min '+(mn+1)+' dans '+fmtTime(R.timer)+'</div>'+buildTimerRing(R.timer,ringTot(R.timer),'Repos',true);btn.textContent='⏭';btn.className='rest-btn';skip.style.display='none';}
     updateProgress(Math.round(R.emomElapsed/((blk.duration||15)*60)*100));return;
   }
   if(R.phase==='amrap'){
@@ -3354,7 +3367,7 @@ function runnerRender(){
   if(R.phase==='interval'){
     const steps=getSteps(w),ex=getExAtIdx(R.exIdx),nextEx=steps[R.exIdx+1]||null;
     ph.textContent='Round '+(R.roundsDone+1)+'/'+(w.rounds||3);
-    showExercise(body,ex,null);body.innerHTML+=buildBigTimer(R.timer,'Durée');
+    showExercise(body,ex,null);body.innerHTML+=buildTimerRing(R.timer,(ex&&ex.duration)||60,'Durée');
     if(nextEx) body.innerHTML+='<div class="rn-next-ex">Suivant : <strong>'+exEmoji(nextEx)+' '+exName(nextEx)+'</strong></div>';
     btn.textContent='✓ Suivant';return;
   }
@@ -3384,9 +3397,16 @@ function showExercise(body,ex,note){
     ((ex&&ex.note)||note?'<div id="rn-exnote">'+(ex&&ex.note||note)+'</div>':'');
 }
 function buildBigTimer(t,label){return '<div class="timer-big"><div class="tnum">'+fmtTime(t)+'</div><div class="tlbl">'+label+'</div></div>';}
-function buildTimerRing(t,total,label){
-  const pct=total>0?Math.max(0,t/total):1,dash=339,offset=dash*(1-pct);
-  return '<div id="rn-timer-wrap"><svg id="rn-timer-svg" viewBox="0 0 120 120"><defs><linearGradient id="tgrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#0A84FF"/><stop offset="100%" style="stop-color:#30D158"/></linearGradient></defs><circle id="rn-timer-bg" cx="60" cy="60" r="54"/><circle id="rn-timer-arc" cx="60" cy="60" r="54" stroke-dashoffset="'+offset+'"/></svg><div id="rn-timer-txt"><div id="rn-timer-num">'+fmtTime(t)+'</div><div id="rn-timer-label">'+label+'</div></div></div>';
+function ringFmt(t){t=Math.max(0,Math.round(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+function ringTot(t){
+  const k=[R.phase,R.exIdx,R.setIdx,R.roundsDone,R.emomIdx].join('|');
+  if(R._tk!==k||t>R._tt){R._tk=k;R._tt=t;}
+  return R._tt;
+}
+function buildTimerRing(t,total,label,big){
+  const pct=total>0?Math.max(0,Math.min(1,t/total)):1,dash=339,from=dash*(1-pct);
+  const low=t<=5&&t>0;
+  return '<div id="rn-timer-wrap" class="'+(big?'big ':'')+(low?'low':'')+'"><svg id="rn-timer-svg" viewBox="0 0 120 120"><defs><linearGradient id="tgrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#0A84FF"/><stop offset="100%" style="stop-color:#30D158"/></linearGradient></defs><circle id="rn-timer-bg" cx="60" cy="60" r="54"/><circle id="rn-timer-arc" cx="60" cy="60" r="54" style="--from:'+from+';stroke-dashoffset:'+from+';animation:ringdrain '+Math.max(0,t)+'s linear forwards"/></svg><div id="rn-timer-txt"><div id="rn-timer-num">'+ringFmt(t)+'</div><div id="rn-timer-label">'+label+'</div></div></div>';
 }
 function updateProgress(pct){document.getElementById('rn-bar').style.width=Math.min(100,Math.max(0,pct))+'%';}
 function startTick(){
