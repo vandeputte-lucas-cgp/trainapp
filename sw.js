@@ -1,5 +1,5 @@
-/* TrainApp service worker — version: acdd1659aa */
-const VERSION='acdd1659aa';
+/* TrainApp service worker — version: 34cc68ecf0 */
+const VERSION='34cc68ecf0';
 const APP_CACHE='trainapp-app-'+VERSION;
 const IMG_CACHE='trainapp-img-v1';
 const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
