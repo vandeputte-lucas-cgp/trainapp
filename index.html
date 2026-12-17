@@ -3322,7 +3322,7 @@ function runnerClose(){
 function showQuitConfirm(){clearInterval(R_tick);R_tick=null;document.getElementById('rn-quit-confirm').classList.add('show');}
 function hideQuitConfirm(){
   document.getElementById('rn-quit-confirm').classList.remove('show');
-  if(['rest','rest_round','emom','emom_rest','amrap','interval'].includes(R.phase)) startTick();
+  if(['rest','rest_round','emom','emom_rest','amrap','interval'].includes(R.phase)||(R.phase==='sets'&&R.exInfo&&R.exInfo.duration&&R.timer>0)) startTick();
 }
 function confirmQuit(){document.getElementById('rn-quit-confirm').classList.remove('show');runnerClose();}
 
@@ -3345,7 +3345,8 @@ function runnerBack(){
   const snap=R._history.pop();
   Object.assign(R,snap);
   // Restart tick if needed
-  if(['rest','rest_round','emom','emom_rest','amrap','interval'].includes(R.phase)) startTick();
+  if(R.phase==='sets'){const ex=getExAtIdx(R.exIdx);R.exInfo=ex;if(ex&&ex.duration){R.timer=ex.duration;startTick();}}
+  else if(['rest','rest_round','emom','emom_rest','amrap','interval'].includes(R.phase)) startTick();
   runnerRender();
 }
 function runnerRender(){
@@ -3620,7 +3621,7 @@ function runnerBtn(){
   if(R.phase==='interval'){vibe();pushState();clearInterval(R_tick);R_tick=null;intervalNext();return;}
 }
 function startWorkout(){const w=R.workout;if(w.type==='amrap')startAmrap();else if(w.type==='circuit')startCircuit();else if(w.type==='interval'||w.type==='mobility'||w.type==='meditation')startInterval();else if(w.type==='blocks')startBlocks();}
-function afterRest(){if(R.afterPause){R.afterPause=false;nextBlock();return;}if(R.phase==='rest_round'){R.exIdx=0;R.roundsDone++;R.phase=R.workout.type==='amrap'?'amrap':'circuit';runnerRender();}else{R.phase='sets';runnerRender();}}
+function afterRest(){if(R.afterPause){R.afterPause=false;nextBlock();return;}if(R.phase==='rest_round'){R.exIdx=0;R.roundsDone++;R.phase=R.workout.type==='amrap'?'amrap':'circuit';runnerRender();}else{R.phase='sets';loadSet();}}
 function startAmrap(dur){const d=(dur||R.workout.duration||20)*60;R.phase='amrap';R.amrapTotal=d;R.timer=d;R.exIdx=0;R.roundsDone=0;startTick();runnerRender();}
 function amrapNext(){pushState();const steps=getSteps(R.workout);R.exIdx++;if(R.exIdx>=steps.length){R.exIdx=0;R.roundsDone++;}runnerRender();}
 function startCircuit(){R.phase='circuit';R.exIdx=0;R.roundsDone=0;runnerRender();}
