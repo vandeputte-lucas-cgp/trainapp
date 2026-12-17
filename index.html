@@ -959,6 +959,26 @@ html.theme-sable .rpe-btn.on,html.theme-sable #rn-btn-main.rest-btn{background:#
 /* ═══ Suivi avancé ═══ */
 #hist-pro,#hist-pro2,#hist-pro3{padding:0 16px}
 .pro-sec{font-size:22px;font-weight:700;letter-spacing:-.4px;color:var(--ink);margin:22px 4px 10px}
+.cal{background:#000;border-radius:20px;padding:14px 10px 12px;margin-bottom:12px;color:#f5f5f7}
+html:not(.theme-dark) .cal{box-shadow:var(--shadow)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;padding:0 6px 8px}
+.cal-h b{font-size:17px;font-weight:600;text-transform:capitalize}
+.cal-h button{width:44px;height:36px;border:none;background:none;color:#8e8e93;font-size:20px}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;text-align:center}
+.cal-dw{font-size:12px;color:#6e6e73;padding-bottom:4px}
+.cal-d{border:none;background:none;color:#a1a1a6;height:44px;font-size:15px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.cal-d i{font-style:normal;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center}
+.cal-d.td i{background:#f5f5f7;color:#000;font-weight:700}
+.cal-d.sel i{box-shadow:0 0 0 1.5px #636366}
+.cal-d.has{color:#f5f5f7}
+.cal-dots{display:flex;gap:2px;height:4px;margin-top:-4px}
+.cal-dots u{width:4px;height:4px;border-radius:2px;display:block}
+.cal-day{margin:8px 6px 0;padding-top:10px;border-top:.5px solid rgba(255,255,255,.12);font-size:14px;color:#a1a1a6}
+.cal-day div{display:flex;align-items:center;gap:8px;padding:5px 0;color:#f5f5f7}
+.cal-day u{width:8px;height:8px;border-radius:4px;display:inline-block}
+.cal-leg{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:#8e8e93;margin-top:10px}
+.cal-leg span{display:inline-flex;align-items:center;gap:5px}
+.cal-leg u{width:6px;height:6px;border-radius:3px;display:inline-block}
 .pro-card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow);animation:lift .4s var(--spring) both}
 .pc-h{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px}
 .pc-h .ic{color:var(--acc)}
@@ -2754,6 +2774,42 @@ function regularity(){
   const gd=gapsData(),avg=gd.length?gd.reduce((a,x)=>a+x.g,0)/gd.length:0;
   return {week:cnt(now),goal:g,streak,avg};
 }
+let CAL={y:new Date().getFullYear(),m:new Date().getMonth(),sel:null};
+const CAL_COL={pec:'#6aa6e8',dos:'#6cc08b',jam:'#d9a45b',gai:'#a995d9',spo:'#d9786f',pil:'#d98aa6',mob:'#8e8e93'};
+function calKind(e){
+  const w=getAllWorkouts().find(x=>x.id===e.wid)||{},id=(e.wid||'')+' '+(e.name||'');
+  if(w.cat==='pilates'||e.pil) return 'pil';
+  if(w.cat==='yoga'||e.yog||e.mob||e.med||w.type==='mobility'||w.type==='meditation') return 'mob';
+  if(/p3/i.test(e.wid||'')||/dos/i.test(e.name||'')) return 'dos';
+  if(/^p2|jambes/i.test(e.wid||'')||/jambes|fessiers/i.test(e.name||'')) return 'jam';
+  if(/^p5|gainage/i.test(e.wid||'')||/gainage/i.test(e.name||'')) return 'gai';
+  if(/^p[14]/i.test(e.wid||'')||/pecs|épaules|push/i.test(e.name||'')) return 'pec';
+  if(/foot|bjj|kick|sport|cardio|jjb|boxe/i.test(id)||w.type==='interval') return 'spo';
+  const z=w.zones||[];
+  if(z.includes('cardio')) return 'spo';
+  if(z.includes('bas')&&!z.includes('haut')) return 'jam';
+  if(z.includes('core')&&!z.includes('haut')) return 'gai';
+  return 'pec';
+}
+function calNav(d){CAL.m+=d;if(CAL.m<0){CAL.m=11;CAL.y--;}if(CAL.m>11){CAL.m=0;CAL.y++;}CAL.sel=null;renderPro();}
+function calSel(k){CAL.sel=CAL.sel===k?null:k;renderPro();}
+function renderCalendar(){
+  const H=histAll().filter(e=>!e.demo),by={};
+  H.forEach(e=>{const d=new Date(eEnd(e)),k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();(by[k]=by[k]||[]).push(e);});
+  const first=new Date(CAL.y,CAL.m,1),off=(first.getDay()+6)%7,n=new Date(CAL.y,CAL.m+1,0).getDate(),t=new Date(),tk=t.getFullYear()+'-'+t.getMonth()+'-'+t.getDate();
+  let h='<div class="cal"><div class="cal-h"><button aria-label="Mois précédent" onclick="calNav(-1)">‹</button><b>'+first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})+'</b><button aria-label="Mois suivant" onclick="calNav(1)">›</button></div><div class="cal-g">';
+  ['L','M','M','J','V','S','D'].forEach(x=>h+='<div class="cal-dw">'+x+'</div>');
+  for(let i=0;i<off;i++)h+='<div></div>';
+  for(let d=1;d<=n;d++){
+    const k=CAL.y+'-'+CAL.m+'-'+d,L=by[k]||[],kinds=[...new Set(L.map(calKind))].slice(0,3);
+    h+='<button class="cal-d'+(k===tk?' td':'')+(L.length?' has':'')+(CAL.sel===k?' sel':'')+'" onclick="calSel(\''+k+'\')" aria-label="'+d+(L.length?', '+L.length+' séance'+(L.length>1?'s':''):'')+'"><i>'+d+'</i><span class="cal-dots">'+kinds.map(c=>'<u style="background:'+CAL_COL[c]+'"></u>').join('')+'</span></button>';
+  }
+  h+='</div>';
+  if(CAL.sel&&by[CAL.sel]) h+='<div class="cal-day">'+by[CAL.sel].map(e=>'<div><u style="background:'+CAL_COL[calKind(e)]+'"></u>'+e.name+(e.mins?' · '+e.mins+' min':'')+'</div>').join('')+'</div>';
+  else if(CAL.sel) h+='<div class="cal-day">Pas de séance ce jour-là.</div>';
+  h+='<div class="cal-leg">'+[['pec','Pecs'],['dos','Dos'],['jam','Jambes'],['gai','Gainage'],['spo','Sport'],['pil','Pilates'],['mob','Mobilité']].map(x=>'<span><u style="background:'+CAL_COL[x[0]]+'"></u>'+x[1]+'</span>').join('')+'</div></div>';
+  return h;
+}
 function renderKeyTiles(){
   const r=regularity(),bw=getBW(),mobW=histAll().filter(e=>isMobOnly(e)&&weekKey(eEnd(e))===weekKey(Date.now())).length;
   const t=(ic,v,l,col)=>'<div class="kt"><div class="kt-ic" style="color:'+col+'">'+svgIc(ic)+'</div><div class="kt-v">'+v+'</div><div class="kt-l">'+l+'</div></div>';
@@ -3040,7 +3096,7 @@ function renderAdherence(){
 }
 function renderPro(){
   const a=document.getElementById('hist-pro');if(a){
-    a.innerHTML='<div style="height:8px"></div><div id="pro-recov"></div><div class="pro-sec">Ta forme<button class="mob-link" onclick="openWellbeing()">'+svgIc('heart')+' Bien-être ›</button></div>'+renderKeyTiles()+renderAdherence()+renderPilates()+renderYoga()+
+    a.innerHTML='<div style="height:8px"></div><div id="pro-recov"></div><div class="pro-sec">Ta forme<button class="mob-link" onclick="openWellbeing()">'+svgIc('heart')+' Bien-être ›</button></div>'+renderKeyTiles()+renderCalendar()+renderAdherence()+renderPilates()+renderYoga()+
       '<div class="pro-sec">Par catégorie</div><div class="seg">'+[['all','Tout'],['kettlebell','Kettlebell'],['dumbbell','Haltères'],['body weight','Corps']].map(c=>'<button class="'+(histCat===c[0]?'on':'')+'" onclick="setHistCat(\''+c[0]+'\')">'+c[1]+'</button>').join('')+'</div>';
     renderRecovery();}
   renderPro2();
