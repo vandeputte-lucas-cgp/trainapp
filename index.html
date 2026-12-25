@@ -1009,6 +1009,9 @@ html.theme-sable .rpe-btn.on,html.theme-sable #rn-btn-main.rest-btn{background:#
 .ed-btn{background:var(--fill)!important;color:var(--ink)!important;border:none!important}
 .nw-eye{flex:none!important;width:52px;padding:0!important}.nw-eye svg{width:22px;height:22px}
 .now-leg{display:flex;justify-content:center;gap:14px;font-size:12px;color:var(--tx2)}.now-leg span{display:inline-flex;align-items:center;gap:5px}.now-leg i{width:8px;height:8px;border-radius:4px;display:inline-block}
+.adj-wrap{width:100%;max-width:420px;text-align:left}.adj-intro{font-size:13px;color:var(--tx2);margin-bottom:10px;text-align:center}
+.adj-link{display:block;margin:12px auto 0;min-height:44px;border:none;background:none;color:var(--acc);font-size:15px}
+.adj-skip .ld-name{opacity:.5}.adj-tgl{margin-left:10px;min-height:32px;padding:0 12px;border:none;border-radius:16px;background:var(--fill);color:var(--ink);font-size:13px}.adj-tgl.on{background:#ff453a;color:#fff}
 .rec-spark{width:64px;height:28px;flex:none}
 .cal{background:var(--card);border-radius:20px;padding:14px 10px 12px;margin-bottom:12px;color:var(--ink)}
 html:not(.theme-dark) .cal{box-shadow:var(--shadow)}
@@ -3296,6 +3299,7 @@ function renderNow(){
 /* ── Séries par muscle ── */
 function exMuscles(id){const d=id&&DATA.find(x=>x.i===id);if(!d)return{};const g={},p=MG_T[d.t]||MG_B[d.b]||null;if(p)g[p]=1;(d.s||[]).forEach(s=>{const k=MG_S[s];if(k&&!g[k])g[k]=.5;});return g;}
 function entrySets(e){
+  if(e.done&&e.done.length)return {list:e.done.filter(d=>d.id&&d.sets>0).map(d=>({id:d.id,sets:d.sets,name:d.n})),est:false};
   const w=getAllWorkouts().find(x=>x.id===e.wid);let est=false;const out=[];
   const sc=(typeof e.score==='number'&&e.score>0)?e.score:null;
   if(w&&w.type==='blocks'&&w.blocks){w.blocks.forEach(b=>{(b.exercises||[]).forEach(x=>{if(!x.id)return;let s=x.sets||1;
@@ -3626,6 +3630,7 @@ function runnerRender(){
       '<div style="font-size:28px;font-weight:900;text-align:center">Bravo !</div>'+
       (R.score?'<div style="text-align:center"><div style="font-size:60px;font-weight:900;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent">'+R.score+'</div><div style="font-size:14px;color:var(--tx2)">rounds</div></div>':'')+
       '<div style="font-size:14px;color:var(--tx2);text-align:center">'+mins+' min · '+w.name+'</div>'+
+      ((w.type==='mobility'||w.type==='meditation')?'':'<button class="adj-link" onclick="showAdjust()">Je n\'ai pas tout fait ?</button>')+
       (()=>{const oq=R.outroQuote||QUOTES[1];return '<div style="margin-top:16px;padding:14px 16px;background:rgba(255,255,255,0.05);border-radius:14px;border-left:3px solid var(--acc2);text-align:left;max-width:300px">'+
         '<div style="font-size:13px;color:var(--tx2);line-height:1.6;font-style:italic">"'+oq.q+'"</div>'+
         '<div style="font-size:11px;color:var(--acc2);margin-top:6px;font-weight:600">— '+oq.a+'</div>'+
@@ -3633,6 +3638,18 @@ function runnerRender(){
     btn.textContent=(w.type==='mobility'||w.type==='meditation')?'Terminer ✓':'Évaluer la difficulté →';btn.className='done-btn';skip.style.display='none';
     if(!R._historySaved){saveHistory(w,R.score,mins);R._historySaved=true;}
     updateProgress(100);ringBell('done');return;
+  }
+  if(R.phase==='adjust'){
+    ph.textContent='Ce que tu as fait';
+    const A=R.adj||[];
+    let h='<div class="adj-wrap"><div class="adj-intro">Corrige seulement ce qui a changé. Le reste est compté comme prévu.</div>';
+    if(R.adjRounds!=null)h+='<div class="ld-row"><div class="ld-name">Tours faits</div><div class="ld-ctls"><div class="ld-ctl"><button class="ld-b" aria-label="Moins" onclick="adjRounds(-1)">−</button><div class="ld-v'+(R.adjRounds<(w.rounds||1)?' ld-on':'')+'">'+R.adjRounds+' / '+(w.rounds||1)+'</div><button class="ld-b" aria-label="Plus" onclick="adjRounds(1)">+</button></div></div></div>';
+    h+=A.map((a,i)=>'<div class="ld-row'+(a.skip?' adj-skip':'')+'"><div class="ld-name">'+a.name+'<button class="adj-tgl'+(a.skip?' on':'')+'" aria-pressed="'+a.skip+'" onclick="adjSkip('+i+')">'+(a.skip?'Non fait':'Fait')+'</button></div>'+
+      (a.skip?'':'<div class="ld-ctls">'+
+      (a.kind==='sets'&&a.ps>1?'<div class="ld-ctl"><button class="ld-b" aria-label="Moins de séries" onclick="adjSet('+i+',\'s\',-1)">−</button><div class="ld-v'+(a.s<a.ps?' ld-on':'')+'">'+a.s+' / '+a.ps+' séries</div><button class="ld-b" aria-label="Plus de séries" onclick="adjSet('+i+',\'s\',1)">+</button></div>':'')+
+      (a.pr>0&&!a.dur?'<div class="ld-ctl"><button class="ld-b" aria-label="Moins de reps" onclick="adjSet('+i+',\'r\',-1)">−</button><div class="ld-v'+(a.r<a.pr?' ld-on':'')+'">'+a.r+' reps</div><button class="ld-b" aria-label="Plus de reps" onclick="adjSet('+i+',\'r\',1)">+</button></div>':'')+'</div>')+'</div>').join('');
+    h+='<button class="adj-link" onclick="adjAll()">Tout fait comme prévu</button></div>';
+    body.innerHTML=h;btn.textContent='Valider →';skip.style.display='none';updateProgress(100);return;
   }
   if(R.phase==='mobprop'){
     ph.textContent='Bonus 🧘';
@@ -3811,7 +3828,28 @@ function adjLoad(id,dir){
   runnerRender();
 }
 function adjExtra(id,dir){R.extra[id]=Math.max(0,Math.min(50,(R.extra[id]||0)+dir));runnerRender();}
-function showRpePhase(){R.phase='rpe';R.rpe=null;R.loadEx=wktWeighted(R.workout);R.loads={};R.extra={};R.loadEx.forEach(x=>{R.loads[x.id]=x.eq==='body weight'?0:defaultLoad(x);R.extra[x.id]=0;});runnerRender();}
+
+function showAdjust(){
+  const w=R.workout,out=[];
+  const push=(x,sets,kind)=>{if(!x.id&&!x.name)return;const m=String(x.reps==null?'':x.reps).match(/\d+/),rp=m?parseInt(m[0]):0;out.push({id:x.id,name:exName(x),ps:sets,s:sets,pr:rp,r:rp,dur:x.duration!=null&&x.reps==null,skip:false,kind:kind});};
+  if(w.type==='blocks'&&w.blocks)w.blocks.forEach(b=>b.exercises.forEach(x=>push(x,b.type==='sets'?(x.sets||1):1,b.type==='sets'?'sets':b.type)));
+  else(w.exercises||[]).forEach(x=>push(x,1,'flat'));
+  R.adj=out;R.adjRounds=w.type==='circuit'?(w.rounds||1):null;R.phase='adjust';runnerRender();
+}
+function adjSkip(i){R.adj[i].skip=!R.adj[i].skip;runnerRender();}
+function adjSet(i,k,d){const a=R.adj[i],mx=k==='s'?a.ps:a.pr,v=a[k]+d;a[k]=Math.max(1,Math.min(mx*2,v));runnerRender();}
+function adjRounds(d){R.adjRounds=Math.max(1,Math.min((R.workout.rounds||1),R.adjRounds+d));runnerRender();}
+function adjAll(){showAdjust();applyAdjust();}
+function applyAdjust(){
+  const w=R.workout,A=R.adj||[];
+  const rnd=w.type==='circuit'?R.adjRounds:(w.type==='amrap'?(R.score||w.rounds||3):(R.score||3));
+  const done=A.map(a=>({id:a.id||null,n:a.name,sets:a.skip?0:(a.kind==='sets'?a.s:(w.type==='interval'?(w.rounds||1):(a.kind==='flat'?rnd:rnd))),reps:a.skip?0:(a.dur?0:a.r),ps:a.ps,pr:a.pr}));
+  const changed=A.some(a=>a.skip||a.s!==a.ps||a.r!==a.pr)||(R.adjRounds!=null&&R.adjRounds<(w.rounds||1));
+  R.adjDone=changed?done:null;
+  if(R._histId){try{const h=histAll(),e=h.find(x=>x.id===R._histId);if(e){if(changed){e.done=done;e.adj=true;if(w.type==='circuit')e.score=R.adjRounds;}else{delete e.done;delete e.adj;}histSave(h);}}catch(er){}}
+  showRpePhase();
+}
+function showRpePhase(){R.phase='rpe';R.rpe=null;R.loadEx=wktWeighted(R.workout);if(R.adjDone){const dm={};R.adjDone.forEach(d=>{if(d.id&&d.sets>0)dm[d.id]=Math.max(dm[d.id]||0,d.reps);const k=d.id;if(k&&!(k in dm)&&d.sets<=0)dm[k]=-1;});R.loadEx=R.loadEx.filter(x=>dm[x.id]!==-1).map(x=>(dm[x.id]>0?Object.assign({},x,{reps:dm[x.id]}):x));}R.loads={};R.extra={};R.loadEx.forEach(x=>{R.loads[x.id]=x.eq==='body weight'?0:defaultLoad(x);R.extra[x.id]=0;});runnerRender();}
 function saveLoad(id){
   try{
     const h=JSON.parse(localStorage.getItem('wkt_history')||'[]');
@@ -3862,6 +3900,7 @@ function vibe(){try{if(navigator.vibrate) navigator.vibrate(10);}catch(e){}}
 function runnerBtn(){
   if(R.phase==='intro'){vibe();return startWorkout();}
   if(R.phase==='mobprop') return launchMobility();
+  if(R.phase==='adjust') return applyAdjust();
   if(R.phase==='summary') return (R.workout.type==='mobility'||R.workout.type==='meditation')?finishSession():showRpePhase();
   if(R.phase==='rpe') return finishSession();
   if(['rest','rest_round'].includes(R.phase)){vibe();pushState();clearInterval(R_tick);R_tick=null;afterRest();return;}
